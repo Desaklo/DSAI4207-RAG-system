@@ -8,7 +8,7 @@ Hypothesis / Гипотеза: unsupported-claim rate at **k=4** is **≥15 perc
 
 The main hypothesis still varies only **k**. No web search at answer time. Temperature = 0. Same model for every k.
 
-You can also switch three retrieval settings in the demo and on the command line: junk context on/off, dense vs BM25, and small vs large chunks. Those settings are not a finished results table. Do not treat the demo chart as measured rates.
+You can also switch three retrieval settings in the demo and on the command line: junk context on/off, dense vs BM25, and small vs large chunks. Switching those controls is not the published results table. The demo chart is a placeholder. The official self-labeled table (dense, junk off, three chunk sizes) is under **Reproduce the main results**.
 
 Extracted lecture text and three indexes are already in this repo: the original ~150–250 word index, plus prebuilt **small** and **large** corpora. Raw slide PDFs are omitted. Do not commit `.env`.
 
@@ -45,6 +45,8 @@ Full experiment (uses the xAI key; writes `results/runs.jsonl`):
 python src/run_experiment.py
 python src/run_experiment.py --chunk-size large --retrieval bm25 --junk
 ```
+
+The official three-corpus grid (small, original, and large; dense; junk off) is `python scripts/run_official_grid.py --fresh`. See **Reproduce the main experiment**.
 
 Local demo:
 
@@ -150,7 +152,7 @@ python src/run_experiment.py
 # each row: question_id, k, retrieval, chunk_size, junk, retrieved_chunk_ids, prompt, answer, model, timestamp
 ```
 
-Expected call count ≈ `num_questions × 5` (for k = 0,1,2,4,8). With 35 questions → ~175 calls.
+Expected call count ≈ `num_questions × 5` (for k = 0,1,2,4,8). With 35 questions → ~175 calls. That is one corpus. The official grid runs all three corpora (525 calls): `python scripts/run_official_grid.py --fresh`.
 
 ### 5. Marking sheet (manual labels)
 
@@ -159,6 +161,7 @@ After runs exist:
 ```bash
 python src/marking_template.py
 # → results/marking_sheet.csv
+# official grid: python scripts/build_marking_sheet.py
 ```
 
 Team fills `label` with: **`supported` | `unsupported` | `abstention`**, judging each claim sentence **against the PASSED chunks only** (not against world knowledge / model memory).
@@ -167,6 +170,95 @@ Primary metric: **unsupported-claim rate** per k. Also track support rate and ab
 
 ---
 
+## Reproduce the main experiment / Как воспроизвести основной эксперимент
+
+Dependencies are the Quick start above (`python3 -m venv .venv`, then `pip install -r requirements.txt`, then `.env` from `.env.example`). The data for this grid is already in the clone: extracted lecture text in `data/extracted/` and three indexes (original `data/index/`, `data/index/small/`, `data/index/large/`). Raw slide PDFs are optional and are not required to rerun retrieval.
+
+The official grid keeps retrieval and junk fixed and varies chunk size and `k`:
+
+- retrieval = **dense**
+- junk = **off**
+- chunk size = **small** / **original** (default index) / **large**
+- `k ∈ {0,1,2,4,8}`
+- model = **grok-4-1-fast-non-reasoning**
+- temperature = **0**
+
+Those values live in `configs/official_grid.json`. The scripts read that file and pass them to the existing CLIs.
+
+```bash
+python scripts/run_official_grid.py --dry-run
+python scripts/run_official_grid.py --fresh
+```
+
+`--dry-run` retrieves a sample of questions and makes no API calls. `--fresh` deletes `results/runs.jsonl` first. The experiment script appends, so a second full run without `--fresh` would mix old rows into the new log.
+
+The wrapper prints and runs these three commands (35 questions → 35 × 5 × 3 = 525 calls):
+
+```bash
+python src/run_experiment.py --retrieval dense --model grok-4-1-fast-non-reasoning \
+  --k 0 1 2 4 8 --questions questions/questions.json --out results/runs.jsonl \
+  --chunk-size small
+python src/run_experiment.py --retrieval dense --model grok-4-1-fast-non-reasoning \
+  --k 0 1 2 4 8 --questions questions/questions.json --out results/runs.jsonl
+python src/run_experiment.py --retrieval dense --model grok-4-1-fast-non-reasoning \
+  --k 0 1 2 4 8 --questions questions/questions.json --out results/runs.jsonl \
+  --chunk-size large
+```
+
+The middle command leaves `--chunk-size` off. That selects `data/index`, the original ~150–250 word corpus. `src/run_experiment.py` has no `--temperature` flag: `call_api` always sends temperature 0, and the wrapper exits if the config says otherwise. Junk stays off because the config has `"junk": false`, so `--junk` is not passed. The full run needs `OPENAI_API_KEY` (see Pretrained models and APIs).
+
+**RU:** Официальная сетка — dense, без junk, три размера чанка (small / original / large), k = 0, 1, 2, 4, 8, модель `grok-4-1-fast-non-reasoning`, temperature 0. Команда `python scripts/run_official_grid.py --fresh` читает `configs/official_grid.json` и три раза вызывает `src/run_experiment.py`. Для original флаг `--chunk-size` не ставится: берётся `data/index`. Данные уже в репозитории; сырые PDF не нужны.
+
+## Reproduce the main results / Как воспроизвести основные результаты
+
+The metric is the unsupported-claim rate on claim sentences, marked against the chunks that were passed in. After `results/runs.jsonl` exists:
+
+```bash
+python scripts/build_marking_sheet.py
+```
+
+That calls `src/marking_template.py` and writes `results/marking_sheet.csv`. The same call by hand:
+
+```bash
+python src/marking_template.py --runs results/runs.jsonl --out results/marking_sheet.csv
+```
+
+Fill `label` with `supported`, `unsupported`, or `abstention`. Then recompute rates from those labels:
+
+```bash
+python scripts/compute_unsupported_rates.py
+python scripts/compute_unsupported_rates.py --sheet results/marking_sheet.csv
+```
+
+The script groups by chunk size and `k`. A blank `chunk_size` cell is the original index, because `data/index/index_info.json` does not store a chunk-size name. Empty labels are skipped. The rate is unsupported claims divided by labeled claims in that cell. The command only reads the sheet you give it.
+
+The raw official marking sheet and the official `runs.jsonl` are not in this repo. The published self-labeled table is checked in for that reason:
+
+- `results/official_grid_rates.csv` — unsupported-claim rate for each chunk size and k
+- `results/official_grid_overall.csv` — overall counts
+- `results/official_grid_summary.json` — the same rates and counts, with the grid settings
+
+`results/demo_curve.json` stays in place as the demo-UI placeholder. It is a sample curve for the page, not these measurements. `GET /api/curve` uses the demo file until a local `results/marking_sheet.csv` has labels.
+
+Official unsupported-claim rate (dense, junk=FALSE, grok-4-1-fast-non-reasoning, temperature 0):
+
+| Chunk size | k=0 | k=1 | k=2 | k=4 | k=8 |
+|------------|-----|-----|-----|-----|-----|
+| small | 0.000 | 0.046 | 0.044 | 0.030 | 0.019 |
+| original | 0.000 | 0.471 | 0.439 | 0.227 | 0.162 |
+| large | 0.000 | 0.349 | 0.337 | 0.321 | 0.222 |
+
+Overall: Supported 809, Unsupported 246, Abstention 198, Total claims 1253, overall unsupported rate 19.63%. These are the self-labeled official grid results.
+
+**RU:** Лист разметки: `python scripts/build_marking_sheet.py`, затем колонка `label`. Доли из меток: `python scripts/compute_unsupported_rates.py`. Сырого листа и лога прогонов в репозитории нет, поэтому опубликованная таблица лежит в `results/official_grid_rates.csv`, `results/official_grid_overall.csv` и `results/official_grid_summary.json`. `results/demo_curve.json` — заглушка интерфейса, не официальные измерения.
+
+## Pretrained models and APIs / Модели и API
+
+- **Embeddings:** `sentence-transformers/all-MiniLM-L6-v2`. The indexes in `data/index/`, `data/index/small/`, and `data/index/large/` were built with this model (`index_info.json` records `embed_model`). The first dense query, or `python src/build_index.py`, downloads it through `sentence-transformers`. CPU is enough.
+- **Chat API:** xAI, via the OpenAI-compatible client in `src/run_experiment.py`. `.env.example` sets `OPENAI_BASE_URL=https://api.x.ai/v1` and `OPENAI_MODEL=grok-4-1-fast-non-reasoning`. Create a key at https://console.x.ai/ and put it in `.env` as `OPENAI_API_KEY`. The official grid also passes `--model grok-4-1-fast-non-reasoning`. Temperature is 0.
+- BM25 uses no extra model. The official grid does not call BM25.
+
+**RU:** Эмбеддинги — `sentence-transformers/all-MiniLM-L6-v2` (уже в трёх индексах; при первом dense-запросе модель скачивается). Ответы — xAI `grok-4-1-fast-non-reasoning`: в `.env.example` стоят `OPENAI_BASE_URL=https://api.x.ai/v1` и `OPENAI_MODEL=grok-4-1-fast-non-reasoning`. Ключ только в `.env`.
 
 ---
 
@@ -210,7 +302,18 @@ Layout additions: `src/webapp.py`, `web/static/index.html`, `results/demo_curve.
   data/index/small/          # prebuilt small-chunk index
   data/index/large/          # prebuilt large-chunk index
   questions/questions.json   # frozen questions (≥30)
-  results/                   # demo_curve.json; runs.jsonl after the experiment
+  configs/official_grid.json # official grid settings (k, chunk sizes, dense, junk off, model, temperature)
+  scripts/                   # wrappers: official grid, marking sheet, rate table
+    run_official_grid.py
+    build_marking_sheet.py
+    compute_unsupported_rates.py
+    official_config.py       # shared loader for configs/official_grid.json
+  results/
+    demo_curve.json          # demo-UI placeholder, not official measurements
+    official_grid_rates.csv  # published self-labeled unsupported-claim rates
+    official_grid_overall.csv
+    official_grid_summary.json
+    # runs.jsonl and marking_sheet.csv appear here after you run the grid; they are not checked in
   web/static/                # demo UI (index.html + Chart.js CDN)
   src/
     extract_and_chunk.py
@@ -232,7 +335,8 @@ Layout additions: `src/webapp.py`, `web/static/index.html`, `results/demo_curve.
 
 - **EN** Support is marked against passed chunks, not the model’s private memory — course notes may already be in training data.
 - **RU** Поддержка размечается по переданным чанкам, а не по «памяти» модели — материалы курса могли уже попасть в обучение.
-- No fabricated experimental numbers. Numbers come only from real API runs + human marks.
+- **EN** `results/demo_curve.json` is a demo placeholder. The official self-labeled rates are `results/official_grid_rates.csv` and `results/official_grid_summary.json`. A new local run is scored from that run’s API answers and the labels on its marking sheet.
+- **RU** `results/demo_curve.json` — заглушка демо. Официальные саморазмеченные доли — `results/official_grid_rates.csv` и `results/official_grid_summary.json`. Новый прогон считается по ответам API и меткам на листе.
 - CPU-friendly; no GPU required for embeddings.
 
 Team: Vsevolod Kevrukh, Choi Wai Lun, Ng Jun — DSAI 4207 course project.
