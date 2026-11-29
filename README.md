@@ -211,34 +211,19 @@ The middle command leaves `--chunk-size` off. That selects `data/index`, the ori
 
 ## Reproduce the main results / Как воспроизвести основные результаты
 
-The metric is the unsupported-claim rate on claim sentences, marked against the chunks that were passed in. After `results/runs.jsonl` exists:
+The published table is the rate script run on the official fully labeled sheet, checked in as `results/marking_sheet_fully_labeled.csv`. Rows, labels, and claim text are the official markings. A blank `chunk_size` cell is the original ~150–250 word corpus (`data/index` does not store a chunk-size name). The script reads that blank as `original`.
 
 ```bash
-python scripts/build_marking_sheet.py
+python scripts/compute_unsupported_rates.py --sheet results/marking_sheet_fully_labeled.csv
 ```
 
-That calls `src/marking_template.py` and writes `results/marking_sheet.csv`. The same call by hand:
-
-```bash
-python src/marking_template.py --runs results/runs.jsonl --out results/marking_sheet.csv
-```
-
-Fill `label` with `supported`, `unsupported`, or `abstention`. Then recompute rates from those labels:
-
-```bash
-python scripts/compute_unsupported_rates.py
-python scripts/compute_unsupported_rates.py --sheet results/marking_sheet.csv
-```
-
-The script groups by chunk size and `k`. A blank `chunk_size` cell is the original index, because `data/index/index_info.json` does not store a chunk-size name. Empty labels are skipped. The rate is unsupported claims divided by labeled claims in that cell. The command only reads the sheet you give it.
-
-The raw official marking sheet and the official `runs.jsonl` are not in this repo. The published self-labeled table is checked in for that reason:
+Cell rates print to 3 decimal places. The overall line prints the unsupported rate as a percent to 2 decimal places. The same numbers are stored as:
 
 - `results/official_grid_rates.csv` — unsupported-claim rate for each chunk size and k
 - `results/official_grid_overall.csv` — overall counts
 - `results/official_grid_summary.json` — the same rates and counts, with the grid settings
 
-`results/demo_curve.json` stays in place as the demo-UI placeholder. It is a sample curve for the page, not these measurements. `GET /api/curve` uses the demo file until a local `results/marking_sheet.csv` has labels.
+`results/demo_curve.json` stays the demo-UI placeholder. The page loads that file until a local `results/marking_sheet.csv` has labels. The official sheet uses its own filename, so the placeholder stays the default chart. The raw `runs.jsonl` is not in this repo.
 
 Official unsupported-claim rate (dense, junk=FALSE, grok-4-1-fast-non-reasoning, temperature 0):
 
@@ -248,9 +233,18 @@ Official unsupported-claim rate (dense, junk=FALSE, grok-4-1-fast-non-reasoning,
 | original | 0.000 | 0.471 | 0.439 | 0.227 | 0.162 |
 | large | 0.000 | 0.349 | 0.337 | 0.321 | 0.222 |
 
-Overall: Supported 809, Unsupported 246, Abstention 198, Total claims 1253, overall unsupported rate 19.63%. These are the self-labeled official grid results.
+Overall: Supported 809, Unsupported 246, Abstention 198, Total claims 1253, overall unsupported rate 19.63%. Blank `chunk_size` rows are the original line. These are the self-labeled official grid results.
 
-**RU:** Лист разметки: `python scripts/build_marking_sheet.py`, затем колонка `label`. Доли из меток: `python scripts/compute_unsupported_rates.py`. Сырого листа и лога прогонов в репозитории нет, поэтому опубликованная таблица лежит в `results/official_grid_rates.csv`, `results/official_grid_overall.csv` и `results/official_grid_summary.json`. `results/demo_curve.json` — заглушка интерфейса, не официальные измерения.
+To mark a new run instead of the official sheet, generate `results/runs.jsonl` first (it is not checked in), then:
+
+```bash
+python scripts/build_marking_sheet.py
+# same thing: python src/marking_template.py --runs results/runs.jsonl --out results/marking_sheet.csv
+```
+
+That overwrites `results/marking_sheet.csv`. `results/marking_sheet_fully_labeled.csv` stays the official sheet. Fill `label` with `supported`, `unsupported`, or `abstention`, then run `python scripts/compute_unsupported_rates.py --sheet results/marking_sheet.csv`.
+
+**RU:** Опубликованная таблица — это `python scripts/compute_unsupported_rates.py --sheet results/marking_sheet_fully_labeled.csv`. Пустой `chunk_size` — корпус original. `results/demo_curve.json` — заглушка демо. Файла `runs.jsonl` в репозитории нет.
 
 ## Pretrained models and APIs / Модели и API
 
@@ -310,10 +304,11 @@ Layout additions: `src/webapp.py`, `web/static/index.html`, `results/demo_curve.
     official_config.py       # shared loader for configs/official_grid.json
   results/
     demo_curve.json          # demo-UI placeholder, not official measurements
-    official_grid_rates.csv  # published self-labeled unsupported-claim rates
+    marking_sheet_fully_labeled.csv  # official 1,253 labeled claims; blank chunk_size = original
+    official_grid_rates.csv  # published rates from that sheet
     official_grid_overall.csv
     official_grid_summary.json
-    # runs.jsonl and marking_sheet.csv appear here after you run the grid; they are not checked in
+    # runs.jsonl is not checked in. build_marking_sheet.py writes marking_sheet.csv
   web/static/                # demo UI (index.html + Chart.js CDN)
   src/
     extract_and_chunk.py
@@ -335,8 +330,8 @@ Layout additions: `src/webapp.py`, `web/static/index.html`, `results/demo_curve.
 
 - **EN** Support is marked against passed chunks, not the model’s private memory — course notes may already be in training data.
 - **RU** Поддержка размечается по переданным чанкам, а не по «памяти» модели — материалы курса могли уже попасть в обучение.
-- **EN** `results/demo_curve.json` is a demo placeholder. The official self-labeled rates are `results/official_grid_rates.csv` and `results/official_grid_summary.json`. A new local run is scored from that run’s API answers and the labels on its marking sheet.
-- **RU** `results/demo_curve.json` — заглушка демо. Официальные саморазмеченные доли — `results/official_grid_rates.csv` и `results/official_grid_summary.json`. Новый прогон считается по ответам API и меткам на листе.
+- **EN** `results/demo_curve.json` is a demo placeholder. The official rates come from `results/marking_sheet_fully_labeled.csv` via `scripts/compute_unsupported_rates.py` (blank `chunk_size` = original). The same table is in `results/official_grid_rates.csv`.
+- **RU** `results/demo_curve.json` — заглушка демо. Официальные доли считаются скриптом по `results/marking_sheet_fully_labeled.csv` (пустой `chunk_size` — original) и лежат в `results/official_grid_rates.csv`.
 - CPU-friendly; no GPU required for embeddings.
 
 Team: Vsevolod Kevrukh, Choi Wai Lun, Ng Jun — DSAI 4207 course project.

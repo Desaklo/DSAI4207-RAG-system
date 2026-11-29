@@ -30,6 +30,7 @@
   "questions": "questions/questions.json",
   "runs": "results/runs.jsonl",
   "marking_sheet": "results/marking_sheet.csv",
+  "official_marking_sheet": "results/marking_sheet_fully_labeled.csv",
   "embed_model": "sentence-transformers/all-MiniLM-L6-v2",
   "api_key_env": "OPENAI_API_KEY",
   "api_base_url_env": "OPENAI_BASE_URL",

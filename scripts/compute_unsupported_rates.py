@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Compute unsupported-claim rates from a filled marking sheet.
 
-Reads the CSV written by src/marking_template.py (label column:
-supported, unsupported, abstention). Empty labels are skipped.
-A blank chunk_size cell is the original corpus (see configs/official_grid.json).
+Reads a marking CSV (label column: supported, unsupported, abstention).
+Empty labels are skipped. A blank chunk_size cell is the original corpus
+(see blank_chunk_size_name in configs/official_grid.json).
 
-This script only scores the sheet you pass in. The published official table
-is checked in under results/ because the raw sheet is not in this repo.
+The published table is this script run on
+results/marking_sheet_fully_labeled.csv. A blank chunk_size is original.
 results/demo_curve.json is a demo-UI placeholder, not these rates.
+The raw runs.jsonl is not in this repo. results/marking_sheet.csv is where
+a new build writes its own sheet; it is not the checked-in official file.
 
 Usage:
+    python scripts/compute_unsupported_rates.py --sheet results/marking_sheet_fully_labeled.csv
     python scripts/compute_unsupported_rates.py
-    python scripts/compute_unsupported_rates.py --sheet results/marking_sheet.csv
     python scripts/compute_unsupported_rates.py --sheet path/to/sheet.csv --out /tmp/rates.json
 """
 
@@ -38,20 +40,32 @@ PROTECTED_OUTPUTS = {
 }
 
 
-def _published_hint() -> str:
+def _published_hint(cfg: dict) -> str:
+    official = cfg["official_marking_sheet"]
+    blank = cfg["blank_chunk_size_name"]
     return (
-        "The published official table is checked in because the raw sheet "
-        "is not in this repo:\n"
+        f"Official labeled sheet: {official} (blank chunk_size = {blank}). "
+        "This script prints the published table from that sheet:\n"
         f"  {PUBLISHED_RATES.relative_to(ROOT)}\n"
+        f"  {(ROOT / 'results' / 'official_grid_overall.csv').relative_to(ROOT)}\n"
         f"  {PUBLISHED_SUMMARY.relative_to(ROOT)}\n"
-        f"{DEMO_CURVE.relative_to(ROOT)} is a demo-UI placeholder, not those rates."
+        f"{DEMO_CURVE.relative_to(ROOT)} is a demo-UI placeholder, not those rates. "
+        "runs.jsonl is not in this repo."
     )
 
 
 def rate(unsupported: int, total: int) -> str:
+    """Three decimal places, matching results/official_grid_rates.csv."""
     if total <= 0:
         return ""
-    return f"{unsupported / total:.4f}"
+    return f"{unsupported / total:.3f}"
+
+
+def percent_rate(unsupported: int, total: int) -> str:
+    """Overall rate as a percent to two decimal places (19.63%)."""
+    if total <= 0:
+        return ""
+    return f"{unsupported / total * 100:.2f}%"
 
 
 def load_rows(path: Path) -> list[dict[str, str]]:
@@ -141,6 +155,13 @@ def print_table(
         f"{overall['abstention']:>11} {overall['other']:>6} {claims:>7} "
         f"{rate(overall['unsupported'], claims):>22}"
     )
+    print(
+        f"Overall: Supported {overall['supported']}, "
+        f"Unsupported {overall['unsupported']}, "
+        f"Abstention {overall['abstention']}, "
+        f"Total claims {claims}, overall unsupported rate "
+        f"{percent_rate(overall['unsupported'], claims)}."
+    )
 
 
 def summary_payload(
@@ -184,6 +205,7 @@ def summary_payload(
             "other": overall["other"],
             "claims": claims,
             "unsupported_claim_rate": rate(overall["unsupported"], claims),
+            "overall_unsupported_rate": percent_rate(overall["unsupported"], claims),
         },
     }
 
@@ -217,13 +239,15 @@ def main() -> None:
         sheet = ROOT / sheet
 
     if not sheet.is_file():
+        official = cfg["official_marking_sheet"]
         print(f"No marking sheet at {sheet}.", file=sys.stderr)
         print(
-            "After a real run: python scripts/build_marking_sheet.py\n"
-            "Then fill the label column and run this script again.",
+            f"Official sheet: python scripts/compute_unsupported_rates.py --sheet {official}\n"
+            "A new run writes results/runs.jsonl (not checked in), then:\n"
+            "python scripts/build_marking_sheet.py",
             file=sys.stderr,
         )
-        print(_published_hint(), file=sys.stderr)
+        print(_published_hint(cfg), file=sys.stderr)
         sys.exit(1)
 
     try:
@@ -239,7 +263,7 @@ def main() -> None:
             "Fill column 'label' with supported, unsupported, or abstention.",
             file=sys.stderr,
         )
-        print(_published_hint(), file=sys.stderr)
+        print(_published_hint(cfg), file=sys.stderr)
         sys.exit(1)
     if skipped_k:
         print(f"Skipped {skipped_k} labeled row(s) with a non-integer k.", file=sys.stderr)
@@ -249,15 +273,19 @@ def main() -> None:
     print(
         "Empty labels are skipped. A blank chunk_size is "
         f"{cfg['blank_chunk_size_name']!r}. "
-        "unsupported_claim_rate = unsupported / claims, shown to 4 decimal places."
+        "unsupported_claim_rate = unsupported / claims, shown to 3 decimal places. "
+        "The overall line states that rate as a percent to 2 decimal places."
     )
     print_table(groups, overall, keys)
-    print(_published_hint())
+    print(_published_hint(cfg))
     sys.stdout.flush()
 
     if args.out is not None:
         dest = args.out if args.out.is_absolute() else ROOT / args.out
-        if dest.resolve() in PROTECTED_OUTPUTS:
+        protected = set(PROTECTED_OUTPUTS)
+        protected.add(repo_path(cfg["official_marking_sheet"]).resolve())
+        protected.add(repo_path(cfg["marking_sheet"]).resolve())
+        if dest.resolve() in protected:
             print(
                 f"ERROR: refusing to overwrite published file {dest}",
                 file=sys.stderr,

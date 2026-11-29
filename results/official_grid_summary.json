@@ -1,7 +1,7 @@
 {
   "source": "official_self_labeled",
   "metric": "unsupported_claim_rate",
-  "note": "Self-labeled official grid results (dense retrieval, junk=FALSE, model grok-4-1-fast-non-reasoning, temperature 0). The raw marking sheet and run logs are not in this repo. These published rates are the checked-in summary. Per-cell claim counts are not in the published summary; the fields here are the unsupported-claim rate at each chunk size and k, plus the overall counts. results/demo_curve.json is a demo-UI placeholder, not these measurements.",
+  "note": "Self-labeled official grid results (dense retrieval, junk=FALSE, model grok-4-1-fast-non-reasoning, temperature 0). These rates are what scripts/compute_unsupported_rates.py prints for results/marking_sheet_fully_labeled.csv. A blank chunk_size cell in that sheet is the original corpus. The raw runs.jsonl is not in this repo. Per-cell claim counts are not in this summary; the fields here are the unsupported-claim rate at each chunk size and k, plus the overall counts. results/demo_curve.json is a demo-UI placeholder, not these measurements.",
   "retrieval": "dense",
   "junk": false,
   "model": "grok-4-1-fast-non-reasoning",

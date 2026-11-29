@@ -85,7 +85,13 @@ def _validate(cfg: dict) -> None:
     blank = cfg.get("blank_chunk_size_name")
     if blank not in names:
         raise ValueError("blank_chunk_size_name must match a chunk size name")
-    for key in ("questions", "runs", "marking_sheet", "embed_model"):
+    for key in (
+        "questions",
+        "runs",
+        "marking_sheet",
+        "official_marking_sheet",
+        "embed_model",
+    ):
         value = cfg.get(key)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{key} must be a non-empty string")
