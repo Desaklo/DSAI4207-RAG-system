@@ -1,0 +1,39 @@
+{
+  "name": "official_grid",
+  "description": "Official DSAI 4207 unsupported-claim grid. scripts/ read this file and pass the values to src/run_experiment.py and src/marking_template.py. Temperature is fixed at 0 inside call_api; there is no --temperature flag. cli_chunk_size null omits --chunk-size and uses the original data/index corpus. A blank chunk_size cell on the marking sheet means blank_chunk_size_name.",
+  "retrieval": "dense",
+  "junk": false,
+  "temperature": 0,
+  "model": "grok-4-1-fast-non-reasoning",
+  "k": [0, 1, 2, 4, 8],
+  "chunk_sizes": [
+    {
+      "name": "small",
+      "cli_chunk_size": "small",
+      "index_dir": "data/index/small",
+      "word_band": "about 100-150 words"
+    },
+    {
+      "name": "original",
+      "cli_chunk_size": null,
+      "index_dir": "data/index",
+      "word_band": "about 150-250 words"
+    },
+    {
+      "name": "large",
+      "cli_chunk_size": "large",
+      "index_dir": "data/index/large",
+      "word_band": "about 250-400 words"
+    }
+  ],
+  "blank_chunk_size_name": "original",
+  "questions": "questions/questions.json",
+  "runs": "results/runs.jsonl",
+  "marking_sheet": "results/marking_sheet.csv",
+  "official_marking_sheet": "results/marking_sheet_fully_labeled.csv",
+  "embed_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "api_key_env": "OPENAI_API_KEY",
+  "api_base_url_env": "OPENAI_BASE_URL",
+  "api_base_url": "https://api.x.ai/v1",
+  "labels": ["supported", "unsupported", "abstention"]
+}

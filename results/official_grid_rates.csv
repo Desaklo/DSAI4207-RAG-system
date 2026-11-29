@@ -1,0 +1,16 @@
+chunk_size,k,unsupported_claim_rate
+small,0,0.000
+small,1,0.046
+small,2,0.044
+small,4,0.030
+small,8,0.019
+original,0,0.000
+original,1,0.471
+original,2,0.439
+original,4,0.227
+original,8,0.162
+large,0,0.000
+large,1,0.349
+large,2,0.337
+large,4,0.321
+large,8,0.222
